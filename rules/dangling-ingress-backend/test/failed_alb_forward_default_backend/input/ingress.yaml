@@ -1,0 +1,14 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+  namespace: prod
+  annotations:
+    alb.ingress.kubernetes.io/actions.main: '{"Type": "forward", "ForwardConfig": {"TargetGroups": [{"ServiceName": "api", "ServicePort": "80"}]}}'
+spec:
+  ingressClassName: alb
+  defaultBackend:
+    service:
+      name: main
+      port:
+        name: use-annotation

@@ -1,0 +1,25 @@
+[
+  {
+    "alertMessage": "Ingress 'web' forward action 'main' Service 'api' does not exist in namespace 'prod'",
+    "packagename": "armo_builtins",
+    "failedPaths": [
+      "metadata.annotations[alb.ingress.kubernetes.io/actions.main]"
+    ],
+    "fixPaths": [],
+    "alertScore": 4,
+    "alertObject": {
+      "k8sApiObjects": [
+        {
+          "apiVersion": "networking.k8s.io/v1",
+          "kind": "Ingress",
+          "metadata": {
+            "name": "web"
+          }
+        }
+      ]
+    },
+    "reviewPaths": [
+      "metadata.annotations[alb.ingress.kubernetes.io/actions.main]"
+    ]
+  }
+]

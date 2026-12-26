@@ -1,0 +1,19 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+  namespace: prod
+  annotations:
+    alb.ingress.kubernetes.io/actions.split: '{"type": "forward", "forwardConfig": {"targetGroups": [{"serviceName": "api", "servicePort": "80", "weight": 80}, {"serviceName": "api-canary", "servicePort": "80", "weight": 20}]}}'
+spec:
+  ingressClassName: alb
+  rules:
+  - http:
+      paths:
+      - path: /split
+        pathType: Prefix
+        backend:
+          service:
+            name: split
+            port:
+              name: use-annotation

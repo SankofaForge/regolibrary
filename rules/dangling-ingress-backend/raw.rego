@@ -46,6 +46,33 @@ deny contains msga if {
 	}
 }
 
+# A forward action names its Services in the annotation. They must be in the namespace of the Ingress.
+deny contains msga if {
+	ingress := input[_]
+	ingress.kind == "Ingress"
+	service := backend_services(ingress)[_]
+	is_alb_action(ingress, service)
+	annotation := alb_action_annotation(service)
+	service_name := forward_service_names(ingress.metadata.annotations[annotation])[_]
+	namespace := object.get(ingress.metadata, "namespace", "default")
+
+	not service_exists(service_name, namespace, input)
+
+	path := sprintf("metadata.annotations[%s]", [annotation])
+	msga := {
+		"alertMessage": sprintf("Ingress '%v' forward action '%v' Service '%v' does not exist in namespace '%v'", [ingress.metadata.name, service.name, service_name, namespace]),
+		"packagename": "armo_builtins",
+		"failedPaths": [path],
+		"reviewPaths": [path],
+		"fixPaths": [],
+		"alertScore": 4,
+		"alertObject": {"k8sApiObjects": [ingress]},
+	}
+}
+
+backend_services(ingress) := {service | service := ingress.spec.rules[_].http.paths[_].backend.service} |
+	{service | service := ingress.spec.defaultBackend.service}
+
 service_exists(name, namespace, resources) if {
 	svc := resources[_]
 	svc.kind == "Service"
@@ -58,6 +85,20 @@ service_exists(name, namespace, resources) if {
 # (redirect, fixed response, forward) from the annotation of the same name, not as a Service.
 is_alb_action(ingress, service) if {
 	service.port.name == "use-annotation"
-	action := sprintf("alb.ingress.kubernetes.io/actions.%s", [service.name])
-	object.get(ingress.metadata.annotations, action, "") != ""
+	object.get(ingress.metadata.annotations, alb_action_annotation(service), "") != ""
 }
+
+alb_action_annotation(service) := sprintf("alb.ingress.kubernetes.io/actions.%s", [service.name])
+
+# Target groups that only have an ARN or a name are not Kubernetes Services.
+forward_service_names(annotation) := {name |
+	json.is_valid(annotation)
+	action := json.unmarshal(annotation)
+	field(action, "type") == "forward"
+	target_group := field(field(action, "forwardconfig"), "targetgroups")[_]
+	name := field(target_group, "servicename")
+	is_string(name)
+}
+
+# The controller ignores the case of JSON keys.
+field(obj, key) := [value | some k, value in obj; is_string(k); lower(k) == key][0]

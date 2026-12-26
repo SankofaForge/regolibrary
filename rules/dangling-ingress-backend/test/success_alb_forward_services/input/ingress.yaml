@@ -1,0 +1,33 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+  namespace: prod
+  annotations:
+    alb.ingress.kubernetes.io/actions.split: '{"type": "forward", "forwardConfig": {"targetGroups": [{"serviceName": "api", "servicePort": "80", "weight": 60}, {"targetGroupARN": "arn:aws:elasticloadbalancing:us-west-2:111122223333:targetgroup/legacy/0123456789abcdef", "weight": 20}, {"targetGroupName": "legacy", "weight": 20}]}}'
+    alb.ingress.kubernetes.io/actions.legacy: '{"type": "forward", "targetGroupARN": "arn:aws:elasticloadbalancing:us-west-2:111122223333:targetgroup/legacy/0123456789abcdef"}'
+    alb.ingress.kubernetes.io/actions.unused: '{"type": "forward", "forwardConfig": {"targetGroups": [{"serviceName": "missing", "servicePort": "80", "weight": 1}]}}'
+spec:
+  ingressClassName: alb
+  defaultBackend:
+    service:
+      name: split
+      port:
+        name: use-annotation
+  rules:
+  - http:
+      paths:
+      - path: /split
+        pathType: Prefix
+        backend:
+          service:
+            name: split
+            port:
+              name: use-annotation
+      - path: /legacy
+        pathType: Prefix
+        backend:
+          service:
+            name: legacy
+            port:
+              name: use-annotation
